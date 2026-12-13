@@ -32,3 +32,11 @@ jobs:
         env:
           API_SECRET: "${{ secrets.API_SECRET }}"
         run: python3 fetch_environment.py
+
+      - name: Download Evaluation
+        env:
+          API_SECRET: "${{ secrets.API_SECRET }}"
+        run: python3 fetch_evaluation.py
+
+      - name: test
+        run: ls -l
