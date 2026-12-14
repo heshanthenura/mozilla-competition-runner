@@ -35,7 +35,7 @@ except urllib.error.URLError as e:
     print(f"::error::could not reach the API: {e.reason}")
     sys.exit(1)
 
-patch = data["answer"].encode("utf-8")
+patch = data["answer"].replace("\r\n", "\n").encode("utf-8")  # forms send CRLF
 
 Path("fix.patch").write_bytes(patch)
 Path("ticket_id").write_text(data["ticket_id"])
