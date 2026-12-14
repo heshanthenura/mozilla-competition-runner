@@ -17,11 +17,16 @@ env:
   SUBMISSION_ID: ${{ inputs.submission_id }}
 
 jobs:
-  fetch_submission:
+  prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+
+      - name: Mark Running
+        env:
+          API_SECRET: ${{ secrets.API_SECRET }}
+        run: python3 report_status.py running
 
       - name: Get Submission
         env:
@@ -38,5 +43,54 @@ jobs:
           API_SECRET: "${{ secrets.API_SECRET }}"
         run: python3 fetch_evaluation.py
 
-      - name: test
-        run: ls -l
+      - name: Unzip Environment
+        run: |
+          rm -rf work
+          mkdir work
+          unzip -q environment.zip -d work
+
+      - name: Apply Patch
+        working-directory: work
+        env:
+          GIT_CEILING_DIRECTORIES: ${{ github.workspace }}
+        run: git apply --verbose ../fix.patch
+
+      - name: Unzip Evaluation
+        run: unzip -q -o evaluation.zip -d work
+
+      - name: Upload Work Folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: work
+          path: work
+          if-no-files-found: error
+          retention-days: 1
+
+  execute:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      verdict: ${{ steps.run.outputs.verdict }}
+    steps:
+      - name: Download Work Folder
+        uses: actions/download-artifact@v4
+        with:
+          name: work
+          path: work
+
+      - name: Run execute.sh
+        id: run
+        env:
+          ENV_DIR: ${{ github.workspace }}/work
+        run: |
+          code=0
+          bash work/execute.sh || code=$?
+          case $code in
+            0) verdict=passed ;;
+            1) verdict=failed ;;
+            *) echo "::error::execute.sh exited with $code"; exit "$code" ;;
+          esac
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          echo "::notice::verdict: $verdict"
