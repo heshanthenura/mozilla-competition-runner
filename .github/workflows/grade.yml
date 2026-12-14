@@ -127,4 +127,5 @@ jobs:
           API_SECRET: ${{ secrets.API_SECRET }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           PATCH_OUTCOME: ${{ needs.prepare.outputs.patch }}
+          EXECUTE_RESULT: ${{ needs.execute.result }}
         run: python3 report_result.py result/result.json

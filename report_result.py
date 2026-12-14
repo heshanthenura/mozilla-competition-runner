@@ -40,7 +40,9 @@ if len(sys.argv) != 2:
 if os.environ.get("PATCH_OUTCOME") == "failure":
     body = error("patch does not apply")
 elif os.environ.get("PREPARE_RESULT", "success") != "success":
-    body = error("preparing the submission failed")
+    body = error("runner error")
+elif os.environ.get("EXECUTE_RESULT", "success") != "success":
+    body = error("runner error")
 else:
     body = read_result(sys.argv[1])
 
