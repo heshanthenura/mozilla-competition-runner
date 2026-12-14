@@ -20,6 +20,8 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      patch: ${{ steps.patch.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +52,7 @@ jobs:
           unzip -q environment.zip -d work
 
       - name: Apply Patch
+        id: patch
         working-directory: work
         env:
           GIT_CEILING_DIRECTORIES: ${{ github.workspace }}
@@ -94,3 +97,34 @@ jobs:
           esac
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
           echo "::notice::verdict: $verdict"
+
+      - name: Upload Result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: work/result.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  report:
+    needs: [prepare, execute]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Result
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: result
+          path: result
+
+      - name: Send Result
+        env:
+          API_SECRET: ${{ secrets.API_SECRET }}
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          PATCH_OUTCOME: ${{ needs.prepare.outputs.patch }}
+        run: python3 report_result.py result/result.json
